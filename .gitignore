@@ -4,3 +4,15 @@
 __pycache__/
 *.pyc
 .venv/
+*.tzf
+*.tzf.gz
+*.bin
+*.bin.gz
+*.onnx
+*.onnx.gz
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.tmp
