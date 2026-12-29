@@ -1,4 +1,4 @@
-"""Reproduce a small exploratory comparison, not a held-out evaluation."""
+"""Reproduce the exploratory Persian/English comparison using the en-fa pack."""
 import argparse
 from collections import Counter
 import hashlib
@@ -13,6 +13,7 @@ import unicodedata
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT/".fixtures"
 RESULTS = ROOT/".results"
+MODEL = ROOT/".deps/tinyasr/models/en-fa.tzf"
 DEVELOPMENT = [0,1,2,3,4,5,92,97,155,160,161,162]
 VALIDATION = [6,7,8,9,10,11,163,164,165,280,281,285]
 BASE = "https://huggingface.co/datasets/Perle-ai/ASR_Code_Switch/resolve/main/data/persian_english"
@@ -39,6 +40,8 @@ def main():
     parser.add_argument("--download",action="store_true",help="Fetch public benchmark audio locally")
     parser.add_argument("--validation",action="store_true",help="Use the second set of twelve recordings")
     args=parser.parse_args()
+    if not MODEL.is_file():
+        parser.error("This benchmark requires en-fa. Run bash scripts/setup.sh")
     indices=VALIDATION if args.validation else DEVELOPMENT
     FIXTURES.mkdir(exist_ok=True)
     RESULTS.mkdir(exist_ok=True)
@@ -65,7 +68,7 @@ def main():
         for mode in ("baseline","switch"):
             start=time.monotonic()
             result=json.loads(subprocess.check_output([sys.executable,str(ROOT/"tinyasr_switch.py"),
-                 str(wav),"--json","--mode",mode],text=True))
+                 str(wav),"--json","--mode",mode,"--languages","fa,en","--model",str(MODEL)],text=True))
             elapsed=time.monotonic()-start
             result["seconds"]=elapsed
             (RESULTS/f"{i:03d}-{mode}.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
