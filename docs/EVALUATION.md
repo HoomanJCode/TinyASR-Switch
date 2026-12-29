@@ -5,8 +5,7 @@
 The CLI can select several candidate languages across one or more local
 TinyASR v10 recognizers. The pinned Git tree contains 38 recognition packs.
 We checked the catalog names against that tree. We loaded three packs
-natively. **The only measured recognition and switching results in this
-project are for Persian/English.**
+natively. **Formal accuracy benchmarks are currently limited to Persian/English.**
 
 | Pack loaded | Codes returned by the native API |
 |---|---|
@@ -35,6 +34,21 @@ the standard Python suite.
   exercised the English decoder in the Uzbek pack and the Persian decoder
   in `en-fa`. The output spans were Persian (0–4.4 s), English (4.4–11.2 s)
   and Persian (11.2–17.017 s). This was a routing check outside the scored runs.
+
+### Three-language speech smoke test
+
+In a separate unscored end-to-end check, we joined the English, French,
+German and English speech samples from [whisper-asr-server's pinned samples](https://github.com/wudale/whisper-asr-server/tree/f86a51a04e5c9e6b82dc9f22c01ada4cb8c40c5f/samples)
+with 0.4-second silences and converted them to mono 16 kHz PCM16. Using
+`--languages en,fr,de` with `en-fa.tzf` and `fr-de.tzf`, the system returned
+four nonempty decoded spans in the correct order (en, fr, de, en).
+The 20.58-second input yielded boundaries at 5.2, 10.8 and 15.2 seconds.
+This verifies actual cross-pack transcription of all three languages,
+not just language selection or silence handling. These are concatenated
+sample recordings, not a natural multilingual conversation or an accuracy
+benchmark. A separate local eSpeak-NG synthetic English/French/German
+fixture did not produce text; robust handling of synthetic speech remains
+unverified. Audio and output files stay local and ignored.
 
 TinyLID receives the canonical codes in user order. It may return a candidate
 even when the spoken language is outside the set. More candidates can change

@@ -4,7 +4,8 @@ An experimental offline WAV transcriber for [TinyASR](https://github.com/dkaraus
 v10. Choose one language, a pair, or several languages across local recognition
 packs. The default remains Persian and English (`fa,en`).
 
-**Only Persian/English has been evaluated for accuracy here.** The wrapper
+**Formal accuracy benchmarks cover Persian/English; a three-language
+English/French/German speech smoke test also passed.** The wrapper
 targets phrase-level switches. Isolated English words in Persian speech
 remain unresolved.
 
