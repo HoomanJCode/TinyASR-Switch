@@ -29,7 +29,7 @@ if [[ ! -d .deps/tinyasr/.git ]]; then
     if [[ $(git rev-parse HEAD) != "$revision" ]]; then
       git fetch --depth=1 --filter=blob:none origin "$revision"
     fi
-    git sparse-checkout set --no-cone '/Cargo.toml' '/LICENSE' '/README.md' '/src/' '/include/'
+    git sparse-checkout set --no-cone '/.gitignore' '/Cargo.toml' '/LICENSE' '/README.md' '/src/' '/include/'
     git checkout --detach "$revision"
   )
 fi
