@@ -171,5 +171,83 @@ and also checks these original compressed SHA256 values when applicable.
    glossary separately from general switching.
 3. Investigate joint decoding or fine-tuning separately from the pinned
    dependency. Measure missed utterances, WER by language, token recall,
-   CPU, memory and finalization latency before considering streaming or
+   CPU, memory and finalization latency before considering broader deployment or
    Android keyboard integration.
+
+## Live replay
+
+The streaming tests use the same local v10 release build and two CPU
+threads. The following commands replay cached WAVs at 1× and flush NDJSON
+as events arrive. The three-language WAV uses the pinned sample order and
+0.4 s gaps above. Clip 92 is row 92 of the cached Perle metadata.
+
+    python3 tinyasr_live.py .results/real-en-fr-de.wav --languages en,fr,de
+    python3 tinyasr_live.py .fixtures/092.wav --languages fa,en
+
+Each run starts its wall clock after model loading. Input arrives in 100 ms
+blocks. The table gives seconds from stream start. The first two event
+columns show the processed input position followed by wall time. Both
+first drafts and first commits arrived before input ended.
+
+| WAV | Duration | First nonempty partial | First commit | Last commit, wall |
+|---|---:|---:|---:|---:|
+| en → fr → de → en | 20.579 | 3.200 / 3.309 | 6.800 / 7.170 | 21.166 |
+| fa → en → fa | 17.017 | 4.000 / 4.083 | 6.400 / 6.906 | 18.236 |
+
+Switch lag is measured from the first sample of the new clip **after**
+each inserted silence. These are known joins, not annotated speech onsets.
+The decoder cut is the retrospective position within buffered PCM.
+It does not say when a caller could see the decision.
+
+| Switch | Clip start | Decoder cut | Input at vote | Wall at event | Input lag | Wall lag |
+|---|---:|---:|---:|---:|---:|---:|
+| en → fr | 5.261 | 5.040 | 6.800 | 7.170 | 1.539 | 1.909 |
+| fr → de | 10.672 | 10.460 | 12.400 | 12.742 | 1.728 | 2.070 |
+| de → en | 15.718 | 15.520 | 16.800 | 17.323 | 1.082 | 1.605 |
+
+For clip 92 the input decisions were at 6.4 and 14.0 s, with cuts at
+4.80 and 11.28 s. The metadata has no reference times for these switches.
+
+### WER and missed words
+
+Score only appended commit words using the offline benchmark's normalization
+and edit distance. Drafts are revisions and may contain errors that disappear.
+
+* **Perle 92** had 3 substitutions in 37 reference words (8.11% WER),
+  no insertions or deletions. The reference tokens `پول`, `ریکوئست` and
+  `کنن` became `پولی`, `کوست` and `کنم`. All 13 English tokens matched.
+* **Three-language smoke** produced 54 normalized words. The
+  [published sample excerpts](https://github.com/wudale/whisper-asr-server/blob/main/README.md)
+  cover the first 11, 7, 7 and 11 words respectively. All 36 matched
+  (0/36 edits on those prefixes, including the repeated English clip).
+  For a full-length consistency check, use the saved offline transcript
+  with its German greeting corrected from `Halo` to the published `Hallo`.
+  Live matched that proxy with 0/54 edits and no missing tokens. The
+  remaining 18 words lack independent labels, so full-clip ground-truth
+  WER is unknown.
+
+### Streaming tradeoffs and regression checks
+
+The wrapper uses v10 session push and finish with beam 4 and low-CPU mode.
+It consumes successive 400 ms hops, including a short remainder on flush.
+TinyLID only sees past PCM. Weak, silent and conflicting observations break
+the vote streak. Uncertain speech falls back to the first candidate after
+2.4 s from the first speech observation or at EOF. Silence alone cannot
+start a multilingual decoder. We chose the 0.2 threshold after inspecting
+the weak Persian return on clip 92. These examples are development checks.
+
+The pending tail plus one hop occupies at most 2.8 s of float PCM. On a
+switch we favor the longest quiet interval of at least 160 ms before the
+latest 800 ms, otherwise cutting 1.6 s behind the vote. The outgoing
+session finishes first. Each sample belongs to at most one session and
+timestamps use that session's absolute sample offset. A 60 s session
+cap also bounds native retention during long silence. A forced cut can
+split a word, and a late or false switch can misroute speech. Continuous
+speech can delay final text until a pause, forced cut or EOF. No universal
+real-time guarantee or isolated-word accuracy follows from these runs.
+
+All 26 previous tests, seven deterministic live tests and two cached
+native speech tests passed locally. The speech tests skip without their
+fixtures or packs. The original 24-recording benchmark rerun matched
+all 48 baseline/switch JSON records and both summaries excluding elapsed
+seconds. Those offline WER figures do not measure streaming.
