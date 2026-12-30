@@ -102,6 +102,7 @@ class TinyASR:
         """With no languages, inspect all packs, releasing each immediately."""
         self.available = {}
         self._handles = []
+        self._sessions = set()
         self._decoders = {}
         self.lid = None
         self.languages = ()
@@ -194,6 +195,11 @@ class TinyASR:
             "tinylid_set_vad": (i, [p,s,n]),
             "tinylid_set_threads": (None, [p,u]),
             "tinylid_detect": (i, [p,f,n,s,p,n,f]),
+            # NULL clock selects the library's monotonic clock.
+            "tinyasr_session_new": (p, [p,s,p,u,C.c_int,p,n]),
+            "tinyasr_session_push": (s, [p,f,n]),
+            "tinyasr_session_finish": (s, [p]),
+            "tinyasr_session_free": (None, [p]),
             "tinyasr_file_new": (p, [p,s,u,p,n]),
             "tinyasr_file_push": (None, [p,f,n]),
             "tinyasr_file_finish": (None, [p]),
@@ -204,7 +210,14 @@ class TinyASR:
             fn = getattr(self.lib, name)
             fn.restype, fn.argtypes = restype, argtypes
 
+    def session(self, language):
+        if language not in self._decoders:
+            raise ValueError("Select an available language on an open engine")
+        return Session(self, language)
+
     def close(self):
+        for session in tuple(self._sessions):
+            session.close()
         if self.lid:
             self.lib.tinylid_free(self.lid)
             self.lid = None
@@ -255,3 +268,50 @@ class TinyASR:
             return words
         finally:
             self.lib.tinyasr_file_free(file)
+
+
+class Session:
+    """One v10 decoder. Its borrowed model must survive until session_free."""
+
+    def __init__(self, engine, language):
+        self.engine = engine
+        err = C.create_string_buffer(1024)
+        self.handle = engine.lib.tinyasr_session_new(
+            engine._decoders[language], language.encode(), None, 4, 1, err, len(err))
+        if not self.handle:
+            raise RuntimeError(err.value.decode(errors="replace") or "Cannot create session")
+        engine._sessions.add(self)
+
+    def close(self):
+        if self.handle:
+            self.engine.lib.tinyasr_session_free(self.handle)
+            self.handle = None
+            self.engine._sessions.discard(self)
+
+    @staticmethod
+    def _events(raw):
+        # c_char_p copied the borrowed JSON before the next native call.
+        if not raw:
+            raise RuntimeError("Missing native session response")
+        events = json.loads(raw)
+        if not isinstance(events, list):
+            raise RuntimeError("Invalid native session response")
+        return events
+
+    def push(self, pcm):
+        if not self.handle:
+            raise RuntimeError("Session closed")
+        try:
+            return self._events(self.engine.lib.tinyasr_session_push(
+                self.handle, self.engine._float_buffer(pcm), len(pcm)))
+        except BaseException:
+            self.close()
+            raise
+
+    def finish(self):
+        if not self.handle:
+            return []
+        try:
+            return self._events(self.engine.lib.tinyasr_session_finish(self.handle))
+        finally:
+            self.close()
