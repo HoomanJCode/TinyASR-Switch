@@ -1,20 +1,29 @@
 # TinyASR-Switch
 
-An experimental local WAV and live PCM transcriber for [TinyASR](https://github.com/dkaraush/tinyasr)
-v10. Choose one language, a pair, or several languages across local recognition
-packs. The default remains Persian and English (`fa,en`).
+TinyASR-Switch is an experimental Python wrapper for local WAV transcription
+and live PCM streaming with [TinyASR](https://github.com/dkaraush/tinyasr)
+v10. It can choose among installed language decoders by phrase. It does not
+provide word-level language identification or reliable switching for isolated
+foreign words. The default candidate order is Persian then English (`fa,en`).
+
+The setup script targets Linux and builds the upstream C API locally. Python
+3.10 or newer is required. Linux x86_64 is the environment recorded for the
+published benchmark; other platforms have not been verified here. Recognition
+uses the CPU. Language availability depends on installed model packs and the
+codes reported by each pack's native metadata.
 
 **Formal accuracy benchmarks cover Persian/English; a three-language
-English/French/German speech smoke test also passed.** The wrapper
-targets phrase-level switches. Isolated English words in Persian speech
-remain unresolved.
+English/French/German speech smoke test also passed.** See the evaluation
+report for scope and limitations.
 
-## Quick start on Linux
+## Quick start
 
 Use Python 3.10+, Bash, Git with partial clone support, Rust/Cargo with Rust
 2024 support, a C compiler, gzip and sha256sum. FFmpeg is optional for audio
-conversion. Inference uses the CPU and Python standard library, runs offline
-and does not capture or upload audio.
+conversion. Setup downloads the pinned upstream source and selected model
+packs. After setup, transcription uses the CPU and Python standard library,
+needs no network connection, and does not capture or upload audio. Input audio
+and transcripts are read and written locally.
 
     bash scripts/setup.sh
     ffmpeg -i recording.m4a -ar 16000 -ac 1 -c:a pcm_s16le recording.wav
@@ -26,11 +35,19 @@ reads it into memory. JSON includes the transcript, mode, spans, words and
 absolute timestamps in seconds. Language labels identify the decoder used
 for a span. Individual words may come from other languages.
 
+## Documentation
+
+Start with the [documentation index](docs/README.md). The [user guide](docs/USER_GUIDE.md)
+summarizes the CLI options, JSON output, Python entry points and troubleshooting.
+The [evaluation report](docs/EVALUATION.md) contains benchmark methodology,
+verified results, streaming checks and limitations.
+
 ## Live transcription
 
 Use the separate streaming CLI after installing the relevant packs. A WAV
 argument replays mono 16 kHz PCM16 at 1×. Omit the argument to read raw
-signed little-endian PCM16 from stdin at the producer's rate.
+signed little-endian PCM16 from stdin; the producer must supply mono 16 kHz
+audio (the CLI does not resample stdin).
 
     python3 tinyasr_live.py recording.wav --languages en,fr,de
     ffmpeg -nostdin -v error -i recording.wav -ar 16000 -ac 1 -f s16le - | python3 tinyasr_live.py --languages fa,en
