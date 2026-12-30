@@ -251,3 +251,39 @@ native speech tests passed locally. The speech tests skip without their
 fixtures or packs. The original 24-recording benchmark rerun matched
 all 48 baseline/switch JSON records and both summaries excluding elapsed
 seconds. Those offline WER figures do not measure streaming.
+
+### Additional paced streaming controls
+
+A matched local check on the same Perle clip 92 (two threads, en-fa pack)
+compares fixed Persian decoding to repeated language detection. The single
+language mode intentionally avoids the multilingual lookback delay.
+
+| Mode | First partial (wall s) | First commit (wall s) | WER | English token matches |
+|---|---:|---:|---:|---:|
+| Fixed Persian | 1.653 | 15.163 | 43.24% (16/37 edits) | 0/13 |
+| Streaming fa,en | 4.083 | 6.906 | 8.11% (3/37 edits) | 13/13 |
+
+The language-switching run preserved the long English clause, at the cost
+of a later first draft. This one development clip is not a general latency
+or accuracy benchmark. The short-switch clip 0 remained Persian-only:
+3/13 word errors (23.08% WER), 0/3 English tokens recovered in Latin script.
+The first partial was at 3.315 s and the first commit at 4.578 s (after
+its 3.91 s input ended). A short foreign word still cannot be reliably
+recognized in its original script.
+
+A second concatenation of the four public samples en,fr,de,en omitted the
+additional 0.4 s inserted gaps (the original samples still contain natural
+pauses). All three expected changes were detected in order; no extra
+language changes were observed. Measured wall decision offsets from clip
+starts: French 1.773 s, German 2.122 s, English 1.445 s. First partial:
+3.281 s; first commit: 6.634 s. This confirms switching without the artificial
+extra pauses, not a guarantee for overlapping speech or mid-word changes.
+
+Reproduce with the cached files:
+
+    python3 tinyasr_live.py .fixtures/092.wav --languages fa --threads 2
+    python3 tinyasr_live.py .fixtures/092.wav --languages fa,en --threads 2
+    python3 tinyasr_live.py .fixtures/000.wav --languages fa,en --threads 2
+
+The no-extra-gap check joins the same pinned speech WAVs directly without
+inserting additional silence. All recordings and event logs remain ignored.
